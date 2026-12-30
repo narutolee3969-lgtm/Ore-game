@@ -101,23 +101,59 @@
       const root = new THREE.Group();
       root.position.set(LAYOUT.center.x, LAYOUT.center.y, LAYOUT.center.z);
 
-      const baseMat = new THREE.MeshStandardMaterial({ color: 0x5ea843, roughness: 0.85 });
-      const islandBase = new THREE.Mesh(new THREE.CylinderGeometry(30, 35, 3.2, 16), baseMat);
-      islandBase.position.y = -0.3;
-      root.add(islandBase);
+      // Placeholder island meshes (replaced by fantasy_island GLTF)
+      // const baseMat = new THREE.MeshStandardMaterial({ color: 0x5ea843, roughness: 0.85 });
+      // const islandBase = new THREE.Mesh(new THREE.CylinderGeometry(30, 35, 3.2, 16), baseMat);
+      // islandBase.position.y = -0.3;
+      // root.add(islandBase);
+      //
+      // const pond = new THREE.Mesh(
+      //   new THREE.CylinderGeometry(4.5, 4.5, 0.35, 14),
+      //   new THREE.MeshStandardMaterial({ color: 0x2299c7, roughness: 0.2 })
+      // );
+      // pond.position.set(0, 1.25, 2);
+      // root.add(pond);
+      //
+      // const stoneMat = new THREE.MeshStandardMaterial({ color: 0xc9b99a, roughness: 0.9 });
+      // const terraceA = new THREE.Mesh(new THREE.BoxGeometry(20, 1.6, 12), stoneMat);
+      // terraceA.position.set(3, 1.8, -11);
+      // root.add(terraceA);
 
-      const pond = new THREE.Mesh(
-        new THREE.CylinderGeometry(4.5, 4.5, 0.35, 14),
-        new THREE.MeshStandardMaterial({ color: 0x2299c7, roughness: 0.2 })
-      );
-      pond.position.set(0, 1.25, 2);
-      root.add(pond);
+      const LoaderCtor = context.GLTFLoader || window.GLTFLoader;
+      if (LoaderCtor) {
+        const loader = new LoaderCtor();
+        loader.load(
+          "./assets/fantasy_island/scene.gltf",
+          (gltf) => {
+            const model = gltf.scene;
+            model.scale.setScalar(1);
+
+            const box = new THREE.Box3().setFromObject(model);
+            const center = box.getCenter(new THREE.Vector3());
+            model.position.set(-center.x, -box.min.y, -center.z);
+
+            model.traverse((obj) => {
+              if (obj.isMesh) {
+                obj.castShadow = false;
+                obj.receiveShadow = false;
+              }
+            });
+
+            root.add(model);
+          },
+          undefined,
+          (err) => {
+            console.error("Island GLTF load error:", err);
+            if (typeof context.onStatus === "function") {
+              context.onStatus("GLTF load error (check console / path)");
+            }
+          }
+        );
+      } else {
+        console.warn("GLTFLoader not available");
+      }
 
       const stoneMat = new THREE.MeshStandardMaterial({ color: 0xc9b99a, roughness: 0.9 });
-      const terraceA = new THREE.Mesh(new THREE.BoxGeometry(20, 1.6, 12), stoneMat);
-      terraceA.position.set(3, 1.8, -11);
-      root.add(terraceA);
-
       const questPad = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.6, 1.2, 10), stoneMat);
       questPad.position.set(LAYOUT.questGiver.x, 0.9, LAYOUT.questGiver.z);
       root.add(questPad);
