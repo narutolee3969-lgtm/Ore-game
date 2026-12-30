@@ -15,75 +15,31 @@
       color: #f4f9ff;
       user-select: none;
     }
-
-    #canvas-wrap {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-    }
-
+    #canvas-wrap { position: fixed; inset: 0; width: 100%; height: 100%; }
     #rotate-hint {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 50;
-      background: rgba(6, 24, 38, 0.92);
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 24px;
-      font-size: 16px;
-      line-height: 1.6;
+      display: none; position: fixed; inset: 0; z-index: 50;
+      background: rgba(6, 24, 38, 0.92); align-items: center; justify-content: center;
+      text-align: center; padding: 24px; font-size: 16px; line-height: 1.6;
     }
-    @media (orientation: portrait) and (max-width: 900px) {
-      #rotate-hint { display: flex; }
-    }
-
+    @media (orientation: portrait) and (max-width: 900px) { #rotate-hint { display: flex; } }
     #hud-start {
-      position: fixed;
-      inset: 0;
-      z-index: 25;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
+      position: fixed; inset: 0; z-index: 25; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 14px;
       background: radial-gradient(circle at center, rgba(8, 38, 62, 0.5), rgba(4, 15, 25, 0.88));
     }
     #hud-start h1 { font-size: 28px; letter-spacing: 1px; }
     #hud-start p { font-size: 14px; color: #bfe0f5; }
     #btn-play {
-      padding: 14px 36px;
-      font-size: 18px;
-      font-weight: 700;
-      border: 0;
-      border-radius: 999px;
-      background: #22c55e;
-      color: #052e16;
-      cursor: pointer;
+      padding: 14px 36px; font-size: 18px; font-weight: 700; border: 0;
+      border-radius: 999px; background: #22c55e; color: #052e16; cursor: pointer;
     }
-
     #status-bar {
-      position: fixed;
-      top: 12px;
-      left: 12px;
-      z-index: 30;
-      padding: 7px 12px;
-      border-radius: 8px;
-      background: rgba(0, 0, 0, 0.58);
-      font-size: 12px;
-      line-height: 1.45;
-      pointer-events: none;
-      white-space: pre-line;
+      position: fixed; top: 12px; left: 12px; z-index: 30;
+      padding: 7px 12px; border-radius: 8px; background: rgba(0, 0, 0, 0.68);
+      font-size: 12px; line-height: 1.45; pointer-events: none; white-space: pre-line;
+      max-width: 72vw;
     }
-
-    #controls-mount {
-      position: fixed;
-      inset: 0;
-      z-index: 15;
-      pointer-events: none;
-    }
+    #controls-mount { position: fixed; inset: 0; z-index: 15; pointer-events: none; }
   </style>
 </head>
 <body>
@@ -136,9 +92,7 @@
       function formatStatus() {
         const p = progression ? progression.state : { level: 1, xp: 0, beli: 0, activeQuest: null };
         const needed = progression ? progression.xpForLevel(p.level) : 100;
-        const qText = p.activeQuest
-          ? ` | Quest ${p.activeQuest.kills}/${p.activeQuest.requiredKills}`
-          : "";
+        const qText = p.activeQuest ? ` | Quest ${p.activeQuest.kills}/${p.activeQuest.requiredKills}` : "";
         const flyText = isFlying ? " | [FLY]" : "";
         statusEl.textContent =
           `HP ${Math.ceil(playerHp)}/${playerMaxHp} | Lv.${p.level} (${p.xp}/${needed}) | Beli ${p.beli}${qText}${flyText}` +
@@ -149,6 +103,10 @@
         lastActionNote = msg;
         formatStatus();
       }
+
+      window.addEventListener("error", (ev) => {
+        setNote("ERR: " + (ev.message || "unknown"));
+      });
 
       async function tryLockLandscape() {
         try {
@@ -165,10 +123,7 @@
         for (const e of islandApi.enemies) {
           if (!e.alive || !e.mesh) continue;
           const d = Math.hypot(e.mesh.position.x - player.position.x, e.mesh.position.z - player.position.z);
-          if (d < bestDist) {
-            bestDist = d;
-            best = e;
-          }
+          if (d < bestDist) { bestDist = d; best = e; }
         }
         return best;
       }
@@ -176,150 +131,119 @@
       function triggerFist() {
         if (!player || !playerAnim) return;
         playerAnim.triggerAction("fist", 0.28);
-
         const target = findNearestEnemy(4.8);
-        if (!target || !enemyAI) {
-          setNote("FIST (no target)");
-          return;
-        }
-
+        if (!target || !enemyAI) { setNote("FIST (no target)"); return; }
         const dx = target.mesh.position.x - player.position.x;
         const dz = target.mesh.position.z - player.position.z;
         const len = Math.max(0.001, Math.hypot(dx, dz));
-        const hitDir = { x: dx / len, z: dz / len };
-        const lvMult = 1 + ((progression ? progression.state.level : 1) - 1) * 0.08;
-        const dmg = Math.floor(34 * lvMult);
-
-        enemyAI.damageEnemy(target, dmg, hitDir, (defeated) => {
+        const dmg = Math.floor(34 * (1 + ((progression ? progression.state.level : 1) - 1) * 0.08));
+        enemyAI.damageEnemy(target, dmg, { x: dx / len, z: dz / len }, (defeated) => {
           const res = progression.onEnemyDefeated(defeated);
-          const lvMsg = res.levelsGained > 0 ? ` LEVEL UP +${res.levelsGained}!` : "";
-          const qMsg = res.questCompleted ? " Quest Complete!" : "";
-          setNote(`Defeated ${defeated.name || defeated.id} (+${res.gained} XP)${lvMsg}${qMsg}`);
+          setNote(`Defeated ${defeated.name || defeated.id} (+${res.gained} XP)`);
         });
       }
 
       function handleAction(actionName) {
         if (!isPlaying || !player) return;
-
         if (actionName === "toggle_fly") {
           isFlying = !isFlying;
           velY = 0;
-          if (isFlying) {
-            player.position.y = Math.max(player.position.y, 14);
-            isGrounded = false;
-            setNote("FLY ON (JUMP=Up, FLASH=Down)");
-          } else {
-            setNote("FLY OFF");
-          }
+          if (isFlying) { player.position.y = Math.max(player.position.y, 14); isGrounded = false; setNote("FLY ON"); }
+          else setNote("FLY OFF");
         } else if (actionName === "fist" && fistCooldown <= 0) {
           fistCooldown = 0.28;
           triggerFist();
         } else if (actionName === "dash") {
           const st = controlsApi ? controlsApi.getState() : { moveX: 0, moveZ: 0 };
           const mag = Math.hypot(st.moveX, st.moveZ);
-          if (mag > 0.05) {
-            dashDir.x = st.moveX / mag;
-            dashDir.z = st.moveZ / mag;
-          } else {
-            dashDir.x = Math.sin(player.rotation.y);
-            dashDir.z = Math.cos(player.rotation.y);
-          }
+          dashDir = mag > 0.05
+            ? { x: st.moveX / mag, z: st.moveZ / mag }
+            : { x: Math.sin(player.rotation.y), z: Math.cos(player.rotation.y) };
           dashTimer = 0.22;
           if (playerAnim) playerAnim.triggerAction("dash", 0.24);
           setNote("DASH");
         } else if (actionName === "flash_step" && !isFlying) {
-          const stepDist = 6.5;
-          player.position.x += Math.sin(player.rotation.y) * stepDist;
-          player.position.z += Math.cos(player.rotation.y) * stepDist;
+          player.position.x += Math.sin(player.rotation.y) * 6.5;
+          player.position.z += Math.cos(player.rotation.y) * 6.5;
           if (playerAnim) playerAnim.triggerAction("flash_step", 0.22);
           setNote("FLASH STEP");
         }
       }
 
       function initWorld() {
-        if (!window.THREE || !window.IslandRegistry || !window.IslandRegistry.items["custom-island"]) {
-          statusEl.textContent = "THREE.js သို့မဟုတ် custom-island မတွေ့ပါ";
+        try {
+          if (!window.THREE) { setNote("THREE missing"); return false; }
+          const reg = window.IslandRegistry && window.IslandRegistry.items;
+          const islandDef = reg && (reg["custom-island"] || reg["coral-dock"]);
+          if (!islandDef) { setNote("IslandRegistry empty"); return false; }
+
+          scene = new THREE.Scene();
+          scene.background = new THREE.Color(0x0b2e4a);
+          scene.fog = new THREE.FogExp2(0x0b2e4a, 0.0026);
+
+          camera = new THREE.PerspectiveCamera(60, wrapEl.clientWidth / Math.max(1, wrapEl.clientHeight), 0.1, 1400);
+          renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "low-power" });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+          renderer.setSize(wrapEl.clientWidth, wrapEl.clientHeight);
+          wrapEl.innerHTML = "";
+          wrapEl.appendChild(renderer.domElement);
+
+          scene.add(new THREE.HemisphereLight(0xdff4ff, 0x1e3a5f, 1.35));
+          const dir = new THREE.DirectionalLight(0xffffff, 1.15);
+          dir.position.set(30, 55, 25);
+          scene.add(dir);
+
+          ocean = new THREE.Mesh(
+            new THREE.PlaneGeometry(2000, 2000, 1, 1),
+            new THREE.MeshStandardMaterial({ color: 0x0b5c8a, roughness: 0.35, metalness: 0.15 })
+          );
+          ocean.rotation.x = -Math.PI / 2;
+          scene.add(ocean);
+
+          progression = window.GameProgression
+            ? window.GameProgression.createProgressionState({ level: 1, xp: 0, beli: 0 })
+            : { state: { level: 1, xp: 0, beli: 0, activeQuest: null }, xpForLevel: () => 100, startCoralQuest: () => ({ requiredKills: 6 }), onEnemyDefeated: () => ({ gained: 10 }) };
+
+          islandApi = islandDef.build({
+            THREE: window.THREE,
+            scene,
+            camera,
+            domElement: renderer.domElement,
+            progression,
+            onStatus: setNote
+          });
+
+          player = islandApi.createPlayerModel();
+          const sp = (islandApi.layout && islandApi.layout.playerSpawn) || { x: 0, y: 1.4, z: 10 };
+          player.position.set(sp.x, sp.y, sp.z);
+          scene.add(player);
+
+          playerAnim = window.GameAnim ? window.GameAnim.createAnimator(player, { runFreq: 11.5, swingAmp: 0.9 }) : null;
+          enemyAI = window.GameEnemyAI ? window.GameEnemyAI.createEnemyAI({
+            enemies: islandApi.enemies || [],
+            aggroRange: 12, attackRange: 2.7, leashRange: 26,
+            onEnemyAttack(enemy, dmg) {
+              if (isFlying) return;
+              playerHp = Math.max(0, playerHp - dmg);
+              if (playerHp <= 0) { playerHp = playerMaxHp; player.position.set(sp.x, sp.y, sp.z); setNote("Respawned"); }
+              formatStatus();
+            }
+          }) : null;
+
+          if (window.GameControls && typeof window.GameControls.mount === "function") {
+            controlsApi = window.GameControls.mount({
+              mountEl: document.getElementById("controls-mount"),
+              onAction: handleAction
+            });
+          }
+
+          window.addEventListener("resize", onResize);
+          formatStatus();
+          return true;
+        } catch (err) {
+          setNote("INIT ERR: " + (err && err.message ? err.message : err));
           return false;
         }
-
-        scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x0b2e4a);
-        scene.fog = new THREE.FogExp2(0x0b2e4a, 0.0026);
-
-        camera = new THREE.PerspectiveCamera(
-          60,
-          wrapEl.clientWidth / Math.max(1, wrapEl.clientHeight),
-          0.1,
-          1400
-        );
-
-        renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "low-power" });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-        renderer.setSize(wrapEl.clientWidth, wrapEl.clientHeight);
-        wrapEl.innerHTML = "";
-        wrapEl.appendChild(renderer.domElement);
-
-        scene.add(new THREE.HemisphereLight(0xdff4ff, 0x1e3a5f, 1.35));
-        const dir = new THREE.DirectionalLight(0xffffff, 1.15);
-        dir.position.set(30, 55, 25);
-        scene.add(dir);
-
-        ocean = new THREE.Mesh(
-          new THREE.PlaneGeometry(2000, 2000, 1, 1),
-          new THREE.MeshStandardMaterial({ color: 0x0b5c8a, roughness: 0.35, metalness: 0.15 })
-        );
-        ocean.rotation.x = -Math.PI / 2;
-        scene.add(ocean);
-
-        progression = window.GameProgression.createProgressionState({ level: 1, xp: 0, beli: 0 });
-
-        islandApi = window.IslandRegistry.items["custom-island"].build({
-          THREE: window.THREE,
-          scene,
-          camera,
-          domElement: renderer.domElement,
-          progression,
-          onStatus: setNote
-        });
-
-        player = islandApi.createPlayerModel();
-        const sp = islandApi.layout.playerSpawn;
-        player.position.set(sp.x, sp.y, sp.z);
-        scene.add(player);
-
-        playerAnim = window.GameAnim.createAnimator(player, { runFreq: 11.5, swingAmp: 0.9 });
-
-        enemyAI = window.GameEnemyAI.createEnemyAI({
-          enemies: islandApi.enemies,
-          aggroRange: 12,
-          attackRange: 2.7,
-          leashRange: 26,
-          onEnemyAttack(enemy, dmg) {
-            if (isFlying) return;
-            playerHp = Math.max(0, playerHp - dmg);
-            if (playerAnim) {
-              playerAnim.triggerHitFlash(0.12);
-              playerAnim.triggerAction("hit", 0.2);
-            }
-            if (playerHp <= 0) {
-              playerHp = playerMaxHp;
-              player.position.set(sp.x, sp.y, sp.z);
-              setNote("Respawned");
-            } else {
-              setNote(`Hit by ${enemy.name || enemy.id} (-${dmg})`);
-            }
-            formatStatus();
-          }
-        });
-
-        controlsApi = window.GameControls.mount({
-          mountEl: document.getElementById("controls-mount"),
-          onAction: handleAction
-        });
-
-        window.addEventListener("resize", onResize);
-        formatStatus();
-        return true;
       }
 
       function onResize() {
@@ -335,12 +259,11 @@
         requestAnimationFrame(animate);
         const dt = Math.min((now - lastTime) / 1000, 0.05);
         lastTime = now;
-
         fistCooldown = Math.max(0, fistCooldown - dt);
 
         if (isPlaying && player) {
           const st = controlsApi ? controlsApi.getState() : { moveX: 0, moveZ: 0, jump: false, actions: {} };
-          const baseGroundY = islandApi ? islandApi.layout.playerSpawn.y : 1.4;
+          const baseGroundY = (islandApi && islandApi.layout && islandApi.layout.playerSpawn) ? islandApi.layout.playerSpawn.y : 1.4;
           let moveMag = 0;
 
           if (dashTimer > 0) {
@@ -353,9 +276,7 @@
             player.position.x += st.moveX * speed * dt;
             player.position.z += st.moveZ * speed * dt;
             moveMag = Math.hypot(st.moveX, st.moveZ);
-            if (moveMag > 0.08) {
-              player.rotation.y = Math.atan2(st.moveX, st.moveZ);
-            }
+            if (moveMag > 0.08) player.rotation.y = Math.atan2(st.moveX, st.moveZ);
           }
 
           if (isFlying) {
@@ -364,47 +285,29 @@
             if (st.actions && st.actions.flash_step) player.position.y -= 15 * dt;
             player.position.y = Math.max(0.5, player.position.y);
           } else {
-            if (st.jump && isGrounded) {
-              velY = 9.5;
-              isGrounded = false;
-            }
+            if (st.jump && isGrounded) { velY = 9.5; isGrounded = false; }
             if (!isGrounded) {
               velY -= 24 * dt;
               player.position.y += velY * dt;
-              if (player.position.y <= baseGroundY) {
-                player.position.y = baseGroundY;
-                velY = 0;
-                isGrounded = true;
-              }
+              if (player.position.y <= baseGroundY) { player.position.y = baseGroundY; velY = 0; isGrounded = true; }
             }
           }
 
-          if (ocean) {
-            ocean.position.x = player.position.x;
-            ocean.position.z = player.position.z;
-          }
-
+          if (ocean) { ocean.position.x = player.position.x; ocean.position.z = player.position.z; }
           if (playerAnim) playerAnim.update(dt, { speedRatio: moveMag, isGrounded, isDead: false });
           if (enemyAI) enemyAI.update(dt, player.position);
           if (islandApi && islandApi.update) islandApi.update(dt, player.position);
 
-          // Always keep camera behind player's facing direction
           const yaw = player.rotation.y;
           const dist = isFlying ? 24 : 11.5;
           const height = isFlying ? 9 : 4.6;
-          const targetCamX = player.position.x - Math.sin(yaw) * dist;
-          const targetCamZ = player.position.z - Math.cos(yaw) * dist;
-          const targetCamY = player.position.y + height;
-
-          camera.position.x += (targetCamX - camera.position.x) * 0.16;
-          camera.position.y += (targetCamY - camera.position.y) * 0.16;
-          camera.position.z += (targetCamZ - camera.position.z) * 0.16;
+          camera.position.x += (player.position.x - Math.sin(yaw) * dist - camera.position.x) * 0.16;
+          camera.position.y += (player.position.y + height - camera.position.y) * 0.16;
+          camera.position.z += (player.position.z - Math.cos(yaw) * dist - camera.position.z) * 0.16;
           camera.lookAt(player.position.x, player.position.y + 1.6, player.position.z);
         }
 
-        if (renderer && scene && camera) {
-          renderer.render(scene, camera);
-        }
+        if (renderer && scene && camera) renderer.render(scene, camera);
       }
 
       playBtn.addEventListener("click", async function () {
