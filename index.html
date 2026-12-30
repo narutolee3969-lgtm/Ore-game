@@ -99,10 +99,26 @@
       pointer-events: none;
     }
   </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    window.THREE = THREE;
+    window.GLTFLoader = GLTFLoader;
+    window.dispatchEvent(new Event("three-ready"));
+  </script>
 </head>
 <body>
   <div id="canvas-wrap"></div>
-  <div id="status-bar">Ready</div>
+  <div id="status-bar">Loading Three.js...</div>
   <button id="quest-btn" type="button">Quest</button>
 
   <div id="rotate-hint">
@@ -120,7 +136,6 @@
 
   <div id="controls-mount"></div>
 
-  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
   <script src="./controls.js"></script>
   <script src="./core/progression-rpg.js"></script>
   <script src="./core/anim-controller.js"></script>
@@ -137,6 +152,7 @@
 
       let scene, camera, renderer, ocean, player, islandApi, playerAnim, enemyAI, progression;
       let isPlaying = false;
+      let isThreeReady = Boolean(window.THREE && window.GLTFLoader);
       let lastTime = performance.now();
       let controlsApi = null;
       let playerHp = 200;
@@ -147,6 +163,11 @@
       let dashTimer = 0;
       let dashDir = { x: 0, z: 0 };
       let lastActionNote = "";
+
+      window.addEventListener("three-ready", () => {
+        isThreeReady = true;
+        if (!renderer) statusEl.textContent = "Ready";
+      });
 
       function formatStatus() {
         const p = progression ? progression.state : { level: 1, xp: 0, beli: 0, activeQuest: null };
@@ -293,7 +314,12 @@
         ocean.rotation.x = -Math.PI / 2;
         scene.add(ocean);
 
-        islandApi = window.IslandRegistry.items["coral-dock"].build({ THREE: window.THREE, scene });
+        islandApi = window.IslandRegistry.items["coral-dock"].build({
+          THREE: window.THREE,
+          GLTFLoader: window.GLTFLoader,
+          scene,
+          onStatus: setNote
+        });
         player = islandApi.createPlayerModel();
         const sp = islandApi.layout.playerSpawn;
         player.position.set(sp.x, sp.y, sp.z);
@@ -429,6 +455,13 @@
 
       playBtn.addEventListener("click", async function () {
         await tryLockLandscape();
+        if (!isThreeReady) {
+          statusEl.textContent = "GLTFLoader loading... ထပ်နှိပ်ပါ";
+          await new Promise((resolve) => {
+            window.addEventListener("three-ready", resolve, { once: true });
+            setTimeout(resolve, 3000);
+          });
+        }
         if (!renderer) {
           const ok = initWorld();
           if (!ok) return;
